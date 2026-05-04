@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="icon" type="image/png" href="home.png">
+    <title>TEMPOYAK: Zakat, Infak, Sedekah, Hadiah</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Quicksand:wght@600;700&display=swap');
+
+        :root { --gold: #ffd700; --red-jambi: #5d1916; }
+
+        body { 
+            margin: 0; padding: 0; 
+            font-family: 'Quicksand', sans-serif; 
+            overflow: hidden; 
+            touch-action: none; 
+            user-select: none; 
+            background-color: #000; 
+            height: 100vh; width: 100vw; 
+        }
+
+        .screen { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            display: none; flex-direction: column; align-items: center; 
+            background-size: cover; background-position: center;
+        }
+        .screen.active { display: flex; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        #screen-home { background-image: url('bg_jambi.png'); justify-content: center; }
+        #screen-game { background-image: url('bg_game.png'); }
+
+        .top-left-ctrl { position: absolute; top: 195px; left: 310px; display: flex; gap: 20px; z-index: 150; }
+        .top-right-ctrl { position: absolute; top: 800px; right: 800px; display: flex; gap: 15px; z-index: 150; }
+
+        #top-bar { position: absolute; top: 20px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 100; }
+        #level-indicator { margin-left: 610px; } 
+        #level-indicator img { height: 140px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+
+        #mission-panel { 
+    display: flex; 
+    flex-direction: row; /* Memastikan arahnya berjejer ke samping */
+    gap: 10px; 
+    flex-wrap: nowrap;   /* KUNCI: Mencegah elemen turun ke baris baru */
+    justify-content: flex-end; 
+    align-items: center;
+    max-width: none;     /* Menghapus batasan lebar agar tidak tertekuk */
+    position: absolute;  /* Menggunakan posisi absolut untuk kontrol lebih presisi */
+    top: 170px;           /* Sesuaikan jarak dari atas */
+    right: 400px;         /* Sesuaikan jarak dari kanan */
+}
+        .mission-slot { 
+    width: 85px; 
+    height: 100px; 
+    /* Efek gradasi warna kertas kuno/emas */
+    background: linear-gradient(145deg, #fffcf0, #f7e8a4); 
+    /* Bingkai emas yang lebih tegas */
+    border: 3px solid #b8860b; 
+    border-radius: 12px; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    font-size: 10px; 
+    font-weight: bold; 
+    /* Warna teks cokelat tua kayu agar lebih premium */
+    color: #3e2723; 
+    /* Bayangan luar agar terlihat timbul (floating) */
+    box-shadow: 0 4px 15px rgba(0,0,0,0.4); 
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+/* Tambahkan efek cahaya di atas kartu */
+.mission-slot::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 50%;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.4), transparent);
+    pointer-events: none;
+}
+
+/* Desain saat misi sudah berhasil (Done) */
+.mission-slot.done { 
+    background: linear-gradient(145deg, #ffd700, #daa520); 
+    border-color: #5d1916; /* Border merah marun saat selesai */
+    color: #5d1916; 
+    transform: translateY(-5px) scale(1.05); 
+    box-shadow: 0 0 20px rgba(218, 165, 32, 0.8); 
+}
+
+        #workspace { width: 100%; height: 45vh; position: relative; z-index: 10; margin-top: 130px; }
+        #library { position: absolute; bottom: 0; width: 100%; height: 40vh; background: none; padding: 25px; padding-top: 140px; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 15px; overflow-y: auto; z-index: 20; }
+
+        .token { width: 82px; height: 82px; background: #fff; border-radius: 15px; border-bottom: 5px solid #8d6e63; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: transform 0.2s; }
+        .token:hover { transform: translateY(-5px); }
+        .token.dragging { position: fixed !important; z-index: 9999; transform: scale(1.1); pointer-events: none; opacity: 0.9; }
+        .token .emoji { font-size: 32px; }
+        .token .label { font-size: 9px; font-weight: bold; color: #3e2723; text-transform: uppercase; margin-top: 3px; text-align: center; }
+
+        /* Animasi untuk tombol yang sedang dibantu */
+        .token.hint-active { 
+            border: 4px solid var(--gold); 
+            animation: pulseHint 1s infinite; 
+            box-shadow: 0 0 20px var(--gold);
+        }
+        @keyframes pulseHint {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .floating-msg { position: fixed; pointer-events: none; color: #ff5252; font-weight: bold; font-size: 14px; animation: floatUp 1s ease-out forwards; z-index: 10000; text-shadow: 1px 1px 2px black; }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
+
+        .ctrl-bar { position: absolute; bottom: 100px; width: 100%; display: flex; justify-content: center; gap: 25px; z-index: 100; }
+        .ctrl-btn { 
+    width: 90px;        /* Sesuaikan ukuran yang Anda inginkan */
+    height: 90px;       /* Samakan dengan width agar tidak lonjong */
+    object-fit: contain; /* Menjaga gambar tetap proporsional di dalam kotak */
+    cursor: pointer; 
+    transition: 0.2s; 
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); 
+}
+
+/* Tambahan agar saat disentuh/hover ada efek membesar sedikit */
+.ctrl-btn:hover {
+    transform: scale(1.1);
+}
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .popup-card { background: white; padding: 25px; width: 85%; max-width: 420px; border-radius: 25px; text-align: center; border: 5px solid var(--gold); position: relative; overflow: hidden; }
+        
+        .lanjut-img { width: 100%; max-width: 300px; cursor: pointer; transition: 0.3s; }
+        .lanjut-img:hover { transform: scale(1.05); }
+
+        .quiz-opt { display: block; width: 100%; margin: 8px 0; padding: 12px; background: #f8f8f8; border: 2px solid #ddd; border-radius: 12px; font-weight: bold; text-align: left; cursor: pointer; font-family: 'Quicksand'; }
+        .quiz-opt.correct { background: #d4edda; border-color: #28a745; }
+        .quiz-opt.wrong { background: #f8d7da; border-color: #dc3545; }
+
+        @keyframes scoreBounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); text-shadow: 0 0 20px var(--gold); } }
+        .wow-score { animation: scoreBounce 0.8s ease-in-out; color: #ff9800 !important; font-size: 42px !important; display: inline-block; }
+        
+        .star { position: absolute; color: var(--gold); font-size: 20px; pointer-events: none; animation: fall 1.5s linear forwards; z-index: 100; }
+        @keyframes fall { to { transform: translateY(500px) rotate(360deg); opacity: 0; } }
+        
+        .confetti { position: absolute; font-size: 24px; animation: blow 3s ease-out forwards; pointer-events: none; z-index: 3000; }
+        @keyframes blow { 0% { transform: translate(0, 0) rotate(0deg); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) rotate(720deg); opacity: 0; } }
+
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+/* Animasi Wow untuk Judul */
+@keyframes floatGlow {
+  0% { transform: translateY(0); filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.6)); }
+  50% { transform: translateY(-15px); filter: drop-shadow(0 0 25px rgba(255, 215, 0, 0.9)); }
+  100% { transform: translateY(0); filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.6)); }
+}
+
+.judul-wow {
+    animation: floatGlow 3s ease-in-out infinite;
+}
+
+/* CSS Khusus Tombol Zoom di Home agar sejajar Info */
+.zoom-home-style {
+    width: 80px !important; 
+    height: 80px !important; 
+    position: absolute; 
+    top: 750px; /* Atur angka ini untuk naik/turun */
+    left: -250%; 
+    transform: translateX(-50%); 
+    z-index: 1000;
+}
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen" style="position:fixed; top:0; left:0; width:100%; height:100%; background:var(--red-jambi); z-index:9999; display:flex; flex-direction:column; justify-content:center; align-items:center; color:var(--gold); transition: opacity 0.8s ease;">
+        <img src="maskot_jambi.png" style="width:150px; animation: pulse 2s infinite;">
+        <h1 style="font-family:'Cinzel'; margin-top:20px;">TEMPOYAK</h1>
+        <div style="width:200px; height:10px; background:rgba(255,255,255,0.2); border-radius:5px; margin-top:20px; overflow:hidden;">
+            <div id="loading-bar" style="width:0%; height:100%; background:var(--gold); transition: width 0.3s;"></div>
+        </div>
+        <p id="loading-text" style="font-size:12px; margin-top:10px;">Memuat Tradisi Jambi...</p>
+    </div>
+
+    <audio id="bgm" loop><source src="sound_bg.mp3" type="audio/mpeg"></audio>
+    <audio id="sfx-correct"><source src="benar.mp3" type="audio/mpeg"></audio>
+    <audio id="sfx-pop"><source src="pop.mp3" type="audio/mpeg"></audio>
+    <audio id="sfx-win"><source src="audio_akhir.mp3" type="audio/mpeg"></audio>
+    <audio id="sfx-wrong"><source src="pop.mp3" type="audio/mpeg"></audio>
+
+    <div id="screen-home" class="screen active">
+        <div class="top-right-ctrl">
+            <img src="zoom.png" class="ctrl-btn" onclick="toggleFullScreen()" style="width: 140px; height: 140px; position: absolute; bottom: -50px; left: -500%; transform: translateX(-50%); z-index: 1000;">
+                    </div>
+       <img src="judul.png" class="judul-wow" style="width: 85%; max-width: 500px; margin-bottom: 40px; margin-top: -230px;">
+        <div style="display: flex; flex-direction: column; gap: 15px; align-items: center; margin-top: 20px;">
+            <img src="mulai.png" style="width: 350px; cursor: pointer; transition: 0.2s;" onclick="triggerLanjut(1)" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+            <img src="profil.png" style="width: 350px; cursor: pointer; transition: 0.2s;" onclick="window.location.href='info.html'" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+        </div>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div class="top-left-ctrl">
+            <img src="zoom.png" class="ctrl-btn" onclick="toggleFullScreen()">
+            <img src="home.png" class="ctrl-btn" onclick="goHome()">
+            <img src="sound.png" class="ctrl-btn snd-toggle" onclick="toggleSound()" style="width: 75px; height: 75px; transform: translateY(15px);">
+        </div>
+        <div id="top-bar">
+            <div id="level-indicator"></div>
+            <div id="mission-panel"></div>
+        </div>
+        <div id="workspace"></div>
+        <div id="library"></div>
+        <div class="ctrl-bar">
+            <img src="bantuan.png" class="ctrl-btn" onclick="giveHint()" title="Bantuan (Tanpa Poin)">
+            <img src="tong.png" class="ctrl-btn" onclick="clearWorkspace()">
+        </div>
+    </div>
+
+    <div id="modal-transition" class="modal-overlay">
+        <div class="popup-card">
+            <img id="lanjut-img-src" src="lanjut_level1.png" class="lanjut-img" onclick="startCurrentLevel()">
+        </div>
+    </div>
+
+    <div id="modal-quiz" class="modal-overlay">
+        <div class="popup-card" id="quiz-card">
+            <h3 id="quiz-title" style="color:var(--red-jambi);"></h3>
+            <div id="score-display" style="font-size: 24px; font-weight: bold; margin: 10px 0; color: #4caf50;"></div>
+            <p id="q-text" style="font-weight:bold; margin:20px 0;"></p>
+            <div id="q-options"></div>
+        </div>
+    </div>
+
+    <div id="modal-found" class="modal-overlay">
+        <div class="popup-card">
+            <div id="f-emoji" style="font-size: 60px;"></div>
+            <h2 id="f-title" style="color:var(--red-jambi); margin:10px 0;"></h2>
+            <p id="f-msg" style="background:#f9f9f9; padding:15px; border-radius:15px; border-left:5px solid var(--gold);"></p>
+            <button style="width:100%; padding:15px; background:var(--red-jambi); color:var(--gold); border:none; border-radius:10px; font-weight:bold; cursor:pointer;" onclick="closeFound()">HEBAT!</button>
+        </div>
+    </div>
+
+    <script>
+        const itemsDB = {
+            "niat": { e: "💭", n: "Niat" }, "beras": { e: "🌾", n: "Beras" }, "fitrah": { e: "🧺", n: "Zakat Fitrah" },
+            "emas": { e: "✨", n: "Emas" }, "tahun": { e: "⏳", n: "Haul" }, "mal": { e: "💰", n: "Zakat Mal" },
+            "uang": { e: "💵", n: "Uang" }, "masjid": { e: "🕌", n: "Masjid" }, "infak": { e: "📥", n: "Infak" },
+            "senyum": { e: "😊", n: "Senyum" }, "ikhlas": { e: "💖", n: "Ikhlas" }, "sedekah": { e: "🤲", n: "Sedekah" },
+            "prestasi": { e: "🏆", n: "Prestasi" }, "hadiah": { e: "🎁", n: "Hadiah" }, "jiwa": { e: "👤", n: "Jiwa Suci" },
+            "fakir": { e: "👳", n: "Fakir Miskin" }, "nishab": { e: "📏", n: "Nishab" }, "harta": { e: "💼", n: "Harta" },
+            "dagang": { e: "🏪", n: "Berdagang" }, "toko": { e: "📦", n: "Stok Barang" }, "z_niaga": { e: "💹", n: "Zakat Niaga" },
+            "padi": { e: "🌱", n: "Panen Padi" }, "air": { e: "💧", n: "Pengairan" }, "z_tani": { e: "🚜", n: "Zakat Tani" },
+            "kerja": { e: "👔", n: "Bekerja" }, "gaji": { e: "💳", n: "Gaji Profesi" }, "z_profesi": { e: "🩺", n: "Zakat Profesi" },
+            "ilmu": { e: "📚", n: "Berbagi Ilmu" }, "tenaga": { e: "💪", n: "Bantu Tenaga" }, "s_nonmateri": { e: "🌟", n: "Sedekah Jariyah" },
+            "hewan": { e: "🐐", n: "Hewan Ternak" }, "z_ternak": { e: "🥩", n: "Zakat Ternak" }, "yatim": { e: "👦", n: "Anak Yatim" },
+            "makan": { e: "🍲", n: "Beri Makan" }, "s_pangan": { e: "🍱", n: "Sedekah Makan" },
+            "jalan": { e: "🧹", n: "Bersih Jalan" }, "iman": { e: "⚓", n: "Cabang Iman" }, "z_temuan": { e: "⚱️", n: "Zakat Rikaz" },
+            "gurun": { e: "🏜️", n: "Harta Karun" }, "perak": { e: "🥈", n: "Perak" }, "z_perak": { e: "💍", n: "Zakat Perak" },
+            "tangan_atas": { e: "👆", n: "Tangan Atas" }, "tangan_bawah": { e: "👇", n: "Tangan Bawah" },
+            "pohon": { e: "🌳", n: "Tanam Pohon" }, "asnaf": { e: "👥", n: "8 Asnaf" }
+        };
+
+        const bankRecipes = [
+            { id: "fitrah", in: ["niat", "beras"], msg: "Zakat fitrah wajib bagi setiap muslim sebelum Idul Fitri." },
+            { id: "jiwa", in: ["fitrah", "ikhlas"], msg: "Zakat fitrah berfungsi mensucikan jiwa dari sifat kikir." },
+            { id: "sedekah", in: ["senyum", "ikhlas"], msg: "Senyummu di hadapan saudaramu adalah sedekah." },
+            { id: "infak", in: ["uang", "masjid"], msg: "Infak adalah mengeluarkan sebagian harta untuk kemaslahatan umat." },
+            { id: "mal", in: ["emas", "tahun"], msg: "Zakat Mal wajib dikeluarkan jika harta sudah tersimpan selama 1 tahun (Haul)." },
+            { id: "nishab", in: ["emas", "harta"], msg: "Nishab adalah batas minimal jumlah harta yang wajib dizakati." },
+            { id: "z_niaga", in: ["dagang", "toko"], msg: "Zakat perniagaan dihitung dari modal dan keuntungan yang berputar." },
+            { id: "fakir", in: ["fitrah", "harta"], msg: "Penerima zakat utama adalah fakir dan miskin." },
+            { id: "z_tani", in: ["padi", "air"], msg: "Zakat pertanian dikeluarkan setiap kali panen jika mencapai nishab." },
+            { id: "z_profesi", in: ["kerja", "gaji"], msg: "Zakat profesi dikeluarkan dari penghasilan rutin bulanan." },
+            { id: "s_nonmateri", in: ["ilmu", "tenaga"], msg: "Sedekah tidak selalu uang; ilmu dan tenaga juga sangat bermanfaat." },
+            { id: "hadiah", in: ["prestasi", "ikhlas"], msg: "Hadiah adalah pemberian untuk memuliakan seseorang atas kebaikannya." },
+            { id: "z_ternak", in: ["hewan", "tahun"], msg: "Zakat hewan ternak (kambing/sapi) memiliki perhitungan nishab tersendiri." },
+            { id: "s_pangan", in: ["makan", "yatim"], msg: "Memberi makan anak yatim adalah salah satu sedekah yang paling mulia." },
+            { id: "iman", in: ["jalan", "ikhlas"], msg: "Menyingkirkan duri di jalan adalah cabang iman yang paling rendah (sedekah)." },
+            { id: "z_temuan", in: ["gurun", "harta"], msg: "Zakat Rikaz (harta temuan) wajib dikeluarkan sebesar 20% tanpa syarat haul." },
+            { id: "z_perak", in: ["perak", "tahun"], msg: "Zakat perak memiliki nishab sebesar 595 gram perak." },
+            { id: "tangan_atas", in: ["infak", "ikhlas"], msg: "Tangan di atas (pemberi) lebih baik daripada tangan di bawah." },
+            { id: "s_nonmateri", in: ["pohon", "ilmu"], msg: "Menanam pohon yang buahnya dimakan orang adalah sedekah jariyah." },
+            { id: "asnaf", in: ["fitrah", "mal"], msg: "Ada 8 golongan (Asnaf) yang berhak menerima zakat menurut Al-Quran." }
+        ];
+
+        const bankQuizzes = [
+            { q: "Kapan batas akhir waktu membayar Zakat Fitrah?", o: ["Setelah Salat Id", "Sebelum Salat Id", "Akhir tahun", "Awal Ramadan"], a: 1 },
+            { q: "Berapa kadar Zakat Fitrah dalam kilogram?", o: ["1.5 kg", "3.5 kg", "2.5 kg", "5.0 kg"], a: 2 },
+            { q: "Apa nama istilah masa simpan harta selama satu tahun?", o: ["Nishab", "Haul", "Kadar", "Zakat"], a: 1 },
+            { q: "Syarat minimal jumlah harta untuk dizakati disebut...", o: ["Nishab", "Pajak", "Iuran", "Infaq"], a: 0 },
+            { q: "Pemberian yang didasarkan atas prestasi disebut...", o: ["Zakat", "Sogokan", "Hadiah", "Upah"], a: 2 },
+            { q: "Manakah sedekah yang paling mudah dilakukan?", o: ["Memberi uang", "Senyum tulus", "Membangun masjid", "Puasa"], a: 1 },
+            { q: "Berapa jumlah golongan (Asnaf) penerima zakat?", o: ["5 golongan", "10 golongan", "8 golongan", "12 golongan"], a: 2 },
+            { q: "Zakat yang dikeluarkan dari penghasilan bekerja disebut...", o: ["Zakat Mal", "Zakat Profesi", "Zakat Fitrah", "Zakat Dagang"], a: 1 },
+            { q: "Apakah zakat pertanian harus menunggu satu tahun?", o: ["Ya, harus haul", "Tidak, tiap panen", "Tiap bulan", "Tiap menanam"], a: 1 },
+            { q: "Memberi bantuan tenaga termasuk jenis...", o: ["Pajak", "Zakat", "Sedekah Jariyah", "Upah"], a: 2 },
+            { q: "Zakat yang dibayarkan karena memiliki emas berlebih disebut...", o: ["Zakat Fitrah", "Zakat Mal", "Zakat Ternak", "Hadiah"], a: 1 },
+            { q: "Seorang mualaf (baru masuk Islam) berhak menerima zakat?", o: ["Ya, termasuk asnaf", "Tidak boleh", "Hanya jika miskin", "Hanya saat lebaran"], a: 0 },
+            { q: "Amalan sedekah yang pahalanya terus mengalir meski sudah wafat...", o: ["Sedekah Jariyah", "Zakat Fitrah", "Pajak", "Hadiah"], a: 0 },
+            { q: "Berapa nishab perak?", o: ["200 gram", "595 gram", "85 gram", "1000 gram"], a: 1 },
+            { q: "Zakat Rikaz (harta temuan) harus dikeluarkan sebesar...", o: ["2.5%", "5%", "10%", "20%"], a: 3 },
+            { q: "Nishab zakat emas adalah seberat...", o: ["85 gram", "100 gram", "50 gram", "93 gram"], a: 0 },
+            { q: "Siapakah asnaf 'Gharimin'?", o: ["Musafir", "Orang berhutang", "Budak", "Pejuang"], a: 1 },
+            { q: "Menyingkirkan duri di jalan termasuk...", o: ["Zakat Mal", "Sedekah", "Hadiah", "Kewajiban"], a: 1 },
+            { q: "Zakat yang bertujuan mensucikan harta disebut...", o: ["Zakat Fitrah", "Zakat Mal", "Sadaqah", "Wakaf"], a: 1 },
+            { q: "Muzakki adalah istilah untuk...", o: ["Penerima zakat", "Pengelola zakat", "Pemberi zakat", "Penghitung zakat"], a: 2 },
+            { q: "Mustahik adalah istilah untuk...", o: ["Pemberi zakat", "Penerima zakat", "Petugas zakat", "Orang kaya"], a: 1 },
+            { q: "Golongan yang berjuang di jalan Allah disebut...", o: ["Fisabilillah", "Ibnu Sabil", "Mualaf", "Fakir"], a: 0 },
+            { q: "Zakat hewan ternak sapi mulai wajib jika berjumlah...", o: ["5 ekor", "30 ekor", "40 ekor", "10 ekor"], a: 1 },
+            { q: "Harta yang tidak dizakati karena belum setahun disebut belum mencapai...", o: ["Nishab", "Kadar", "Haul", "Nilai"], a: 2 },
+            { q: "Tujuan utama Zakat Fitrah bagi jiwa adalah...", o: ["Menambah kaya", "Mensucikan diri", "Pamer", "Iuran warga"], a: 1 }
+        ];
+
+        let currentLevel = 1, foundRecipes = [], quizIdx = 0, activeRecipes = [], quizQueue = [];
+        let isMuted = false, totalScore = 0, levelScore = 0, quizIsLocked = false;
+        let isUsingHint = false; // Flag untuk melacak penggunaan bantuan
+
+        window.onload = () => {
+            let bar = document.getElementById('loading-bar');
+            let text = document.getElementById('loading-text');
+            let progress = 0;
+            let interval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    text.innerText = "Siap Berbagi!";
+                    setTimeout(() => {
+                        const splash = document.getElementById('splash-screen');
+                        splash.style.opacity = '0';
+                        setTimeout(() => splash.remove(), 800);
+                    }, 500);
+                }
+            }, 150);
+        };
+
+        function triggerLanjut(lvl) {
+            currentLevel = lvl;
+            if (!isMuted) document.getElementById('bgm').play().catch(()=>{});
+            document.getElementById('lanjut-img-src').src = `lanjut_level${lvl}.png`;
+            document.getElementById('modal-transition').style.display = 'flex';
+        }
+
+        function startCurrentLevel() {
+            document.getElementById('modal-transition').style.display = 'none';
+            initLevel(currentLevel);
+        }
+
+        function initLevel(l) {
+            foundRecipes = []; quizIdx = 0; levelScore = 0; isUsingHint = false;
+            document.getElementById('screen-home').classList.remove('active');
+            document.getElementById('screen-game').classList.add('active');
+            document.getElementById('level-indicator').innerHTML = `<img src="level${l}.png">`;
+
+            let count = (l === 1) ? 3 : (l === 2 ? 4 : 5);
+            activeRecipes = [...bankRecipes].sort(() => 0.5 - Math.random()).slice(0, count);
+            quizQueue = [...bankQuizzes].sort(() => 0.5 - Math.random()).slice(0, 3);
+            
+            clearWorkspace();
+            renderMissions(); 
+            renderLibrary();
+        }
+
+        function showFeedback(text, x, y) {
+            const fb = document.createElement('div');
+            fb.className = 'floating-msg';
+            fb.style.left = x + 'px';
+            fb.style.top = y + 'px';
+            fb.innerText = text;
+            document.body.appendChild(fb);
+            setTimeout(() => fb.remove(), 1000);
+        }
+
+        function createStars() {
+            const card = document.getElementById('quiz-card');
+            for(let i=0; i<15; i++){
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.innerText = '⭐';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 1 + 's';
+                card.appendChild(star);
+                setTimeout(() => star.remove(), 2500);
+            }
+        }
+
+        function createConfetti() {
+            const emojis = ['🎊', '🎉', '🌟', '🕋', '🕌', '💰', '✨'];
+            for(let i=0; i<40; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.innerText = emojis[Math.floor(Math.random()*emojis.length)];
+                c.style.left = '50%';
+                c.style.top = '50%';
+                const tx = (Math.random() - 0.5) * 600 + 'px';
+                const ty = (Math.random() - 0.5) * 600 + 'px';
+                c.style.setProperty('--tx', tx);
+                c.style.setProperty('--ty', ty);
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 3000);
+            }
+        }
+
+        function renderQuiz() {
+            quizIsLocked = false;
+            const scoreDisp = document.getElementById('score-display');
+            const qTitle = document.getElementById('quiz-title');
+            const qText = document.getElementById('q-text');
+            const optPanel = document.getElementById('q-options');
+
+            if (quizIdx >= quizQueue.length) {
+                playSfx('win');
+                totalScore += levelScore;
+                
+                if (currentLevel < 3) {
+                    qTitle.innerText = "PEROLEHAN NILAI LEVEL " + currentLevel;
+                    scoreDisp.innerHTML = `<span class="wow-score">${levelScore}</span>`;
+                    createStars();
+                    qText.innerText = "Hebat! Mari lanjut ke tantangan berikutnya.";
+                    optPanel.innerHTML = `<button class="quiz-opt" style="text-align:center" onclick="closeQuizAndNext()">LANJUT LEVEL ${currentLevel+1}</button>`;
+                } else {
+                    createConfetti();
+                    qTitle.innerText = "PERMAINAN SELESAI";
+                    scoreDisp.innerHTML = `NILAI LEVEL: ${levelScore}<br><span class="wow-score" style="font-size:50px !important;">TOTAL: ${totalScore}</span>`;
+                    qText.innerText = "Alhamdulillah! Kamu telah menyelesaikan semua level dengan sempurna.";
+                    optPanel.innerHTML = `<button class="quiz-opt" style="text-align:center" onclick="goHome()">MAIN LAGI</button>`;
+                }
+                return;
+            }
+
+            qTitle.innerText = "TANTANGAN ILMU";
+            scoreDisp.innerHTML = `<div style="font-size:14px; color:#666;">Skor Sementara: ${levelScore}</div>`;
+            const q = quizQueue[quizIdx];
+            qText.innerText = q.q;
+            optPanel.innerHTML = '';
+            
+            q.o.forEach((txt, i) => {
+                const b = document.createElement('button');
+                b.className = 'quiz-opt';
+                b.innerText = String.fromCharCode(65+i) + ". " + txt;
+                b.onclick = () => { 
+                    if (quizIsLocked) return;
+                    quizIsLocked = true;
+
+                    if (i === q.a) { 
+                        b.classList.add('correct'); 
+                        levelScore += 10; 
+                        playSfx('correct'); 
+                    } else { 
+                        b.classList.add('wrong'); 
+                        if(levelScore >= 5) levelScore -= 5;
+                        playSfx('wrong'); 
+                    } 
+                    
+                    setTimeout(()=> { 
+                        quizIdx++; 
+                        renderQuiz(); 
+                    }, 1000); 
+                };
+                optPanel.appendChild(b);
+            });
+        }
+
+        function closeQuizAndNext() {
+            document.getElementById('modal-quiz').style.display = 'none';
+            triggerLanjut(currentLevel + 1);
+        }
+
+        function toggleSound() {
+            const bgm = document.getElementById('bgm');
+            const icons = document.querySelectorAll('.snd-toggle');
+            isMuted = !isMuted;
+            if (isMuted) { bgm.pause(); icons.forEach(img => img.style.opacity = "0.3"); } 
+            else { bgm.play().catch(e => {}); icons.forEach(img => img.style.opacity = "1"); }
+        }
+
+        function goHome() { window.location.reload(); }
+
+        function renderMissions() {
+            const panel = document.getElementById('mission-panel'); panel.innerHTML = '';
+            const shuffledMissions = [...activeRecipes].sort(() => 0.5 - Math.random());
+            shuffledMissions.forEach((r, i) => {
+                const div = document.createElement('div'); div.className = 'mission-slot';
+                div.id = `m-${r.id}-${i}`;
+                div.innerHTML = `<div style="font-size:20px">?</div><div>${itemsDB[r.id].n}</div>`;
+                panel.appendChild(div);
+            });
+        }
+
+        function renderLibrary() {
+            const lib = document.getElementById('library'); lib.innerHTML = '';
+            let ingredients = [];
+            activeRecipes.forEach(r => ingredients.push(...r.in));
+            [...new Set(ingredients)].sort(() => 0.5 - Math.random()).forEach(k => {
+                const el = document.createElement('div'); 
+                el.className = 'token';
+                el.id = `lib-${k}`; // Tambah ID untuk pencarian hint
+                el.innerHTML = `<div class="emoji">${itemsDB[k].e}</div><div class="label">${itemsDB[k].n}</div>`;
+                el.onmousedown = (e) => startDrag(k, e);
+                el.ontouchstart = (e) => startDrag(k, e);
+                lib.appendChild(el);
+            });
+        }
+
+        function startDrag(id, e) {
+            // Hapus efek bantuan jika pemain mulai menarik elemen
+            clearHintEffects();
+
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            const drag = document.createElement('div'); drag.className = 'token dragging';
+            drag.innerHTML = `<div class="emoji">${itemsDB[id].e}</div><div class="label">${itemsDB[id].n}</div>`;
+            document.body.appendChild(drag);
+            const move = (x, y) => { drag.style.left = (x-40)+'px'; drag.style.top = (y-40)+'px'; };
+            move(cx, cy);
+            const onMove = (me) => move(me.touches ? me.touches[0].clientX : me.clientX, me.touches ? me.touches[0].clientY : me.clientY);
+            const onEnd = () => { checkMerge(id, drag.getBoundingClientRect()); drag.remove(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onEnd); document.removeEventListener('touchmove', onMove); document.removeEventListener('touchend', onEnd); };
+            document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onEnd);
+            document.addEventListener('touchmove', onMove, {passive:false}); document.addEventListener('touchend', onEnd);
+        }
+
+        function checkMerge(id, rect) {
+            const ws = document.getElementById('workspace'); const wsRect = ws.getBoundingClientRect();
+            if (rect.top < wsRect.bottom && rect.bottom > wsRect.top) {
+                const existing = ws.getElementsByClassName('token');
+                let foundMatch = false;
+                for (let it of existing) {
+                    const r = it.getBoundingClientRect();
+                    if (Math.abs(rect.left - r.left) < 60 && Math.abs(rect.top - r.top) < 60) {
+                        const targetId = it.dataset.id;
+                        const match = activeRecipes.find(rcp => rcp.in.includes(id) && rcp.in.includes(targetId) && id !== targetId);
+                        
+                        if (match) { 
+                            it.remove(); 
+                            // Jika menggunakan bantuan, poin tidak ditambah
+                            if (isUsingHint) {
+                                showFeedback("Bantuan digunakan (0 Poin)", rect.left, rect.top);
+                            } else {
+                                levelScore += 20; 
+                            }
+                            showFound(match); 
+                            foundMatch = true; 
+                            isUsingHint = false; // Reset flag setelah berhasil
+                            return; 
+                        }
+                    }
+                }
+                if (!foundMatch && existing.length > 0) {
+                    showFeedback("Kombinasi salah! (-5)", rect.left, rect.top);
+                    if(levelScore >= 5) levelScore -= 5; 
+                    isUsingHint = false; // Reset flag jika salah
+                }
+                const clone = document.createElement('div'); clone.className = 'token'; clone.dataset.id = id;
+                clone.style.position = 'absolute'; clone.style.left = (rect.left - wsRect.left) + 'px'; clone.style.top = (rect.top - wsRect.top) + 'px';
+                clone.innerHTML = `<div class="emoji">${itemsDB[id].e}</div><div class="label">${itemsDB[id].n}</div>`;
+                clone.onmousedown = (e) => { clone.remove(); startDrag(id, e); }; ws.appendChild(clone); playSfx('pop');
+            }
+        }
+
+        // FUNGSI BARU: MEMBERIKAN BANTUAN
+        // FUNGSI: MEMBERIKAN BANTUAN
+        function giveHint() {
+            // Cari resep yang belum ditemukan di level ini
+            const targetRecipe = activeRecipes.find(rcp => !foundRecipes.includes(rcp.id));
+            
+            if (targetRecipe) {
+                isUsingHint = true;
+                clearHintEffects(); // Bersihkan efek lama jika ada
+
+                // Berikan highlight pada elemen di library yang sesuai dengan resep target
+                targetRecipe.in.forEach(ingredientId => {
+                    const el = document.getElementById(`lib-${ingredientId}`);
+                    if (el) {
+                        el.classList.add('hint-active');
+                    }
+                });
+                
+                showFeedback("Bantuan Aktif: Gabungkan item yang berkedip!", window.innerWidth/2 - 100, window.innerHeight/2);
+            }
+        }
+
+        // Membersihkan efek visual hint
+        function clearHintEffects() {
+            const activeHints = document.querySelectorAll('.token.hint-active');
+            activeHints.forEach(el => el.classList.remove('hint-active'));
+        }
+
+        function showFound(recipe) {
+            if (foundRecipes.includes(recipe.id)) return;
+            foundRecipes.push(recipe.id);
+            playSfx('correct');
+            
+            const fModal = document.getElementById('modal-found');
+            document.getElementById('f-emoji').innerText = itemsDB[recipe.id].e;
+            document.getElementById('f-title').innerText = itemsDB[recipe.id].n;
+            document.getElementById('f-msg').innerText = recipe.msg;
+            fModal.style.display = 'flex';
+
+            // Tandai misi selesai di panel atas
+            const slots = document.querySelectorAll('.mission-slot');
+            for (let s of slots) {
+                if (s.id.startsWith(`m-${recipe.id}`)) {
+                    s.classList.add('done');
+                    s.innerHTML = `<div style="font-size:24px">${itemsDB[recipe.id].e}</div><div>${itemsDB[recipe.id].n}</div>`;
+                    break;
+                }
+            }
+
+            if (foundRecipes.length === activeRecipes.length) {
+                setTimeout(() => {
+                    fModal.style.display = 'none';
+                    document.getElementById('modal-quiz').style.display = 'flex';
+                    renderQuiz();
+                }, 2000);
+            }
+        }
+
+        function closeFound() {
+            document.getElementById('modal-found').style.display = 'none';
+            if (foundRecipes.length === activeRecipes.length) {
+                document.getElementById('modal-quiz').style.display = 'flex';
+                renderQuiz();
+            }
+        }
+
+        function clearWorkspace() {
+            document.getElementById('workspace').innerHTML = '';
+            isUsingHint = false;
+            clearHintEffects();
+        }
+
+        function playSfx(id) {
+            if (isMuted) return;
+            const sfx = document.getElementById('sfx-' + id);
+            if (sfx) {
+                sfx.currentTime = 0;
+                sfx.play().catch(e => console.log("Audio error"));
+            }
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
